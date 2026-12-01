@@ -16,6 +16,7 @@ and saving), attention kernels, caching, masking utilities, generation and `Trai
 | `glm4` | `transformers/models/glm4/` | GLM-4-0414, GLM-Z1 (dense) |
 | `glm4_moe` | `transformers/models/glm4_moe/` | GLM-4.5 / 4.5-Air / 4.6 (MoE) |
 | `qwen2_5_vl` | `transformers/models/qwen2_5_vl/` | Qwen2.5-VL (image/video + text -> text); base for GME / VLM2Vec / jina-v4 embedders |
+| `qwen3_vl` | `transformers/models/qwen3_vl/` | Qwen3-VL (2B/4B/8B dense; image/video + text -> text); base for the mm_embed project |
 | `siglip2` | `transformers/models/siglip2/` | SigLIP2 dual encoder (contrastive image/text embeddings; no generation head, use `causal_lm=False`) |
 | `janus` | `transformers/models/janus/` | Janus / Janus-Pro (image understanding + image-token generation) |
 | `gpt_oss` | `transformers/models/gpt_oss/` | gpt-oss-20b / 120b (MoE, attention sinks, alternating sliding/full attention). No SDPA kernel: `sdpa` falls back to `eager` |

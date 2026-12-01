@@ -30,6 +30,7 @@ FAMILY_CLASSES = {
     "qwen3_next": ("Qwen3NextConfig", "Qwen3NextModel", "Qwen3NextForCausalLM"),
     # Multimodal: the third class is the generation head (image+text -> text, or image tokens for Janus).
     "qwen2_5_vl": ("Qwen2_5_VLConfig", "Qwen2_5_VLModel", "Qwen2_5_VLForConditionalGeneration"),
+    "qwen3_vl": ("Qwen3VLConfig", "Qwen3VLModel", "Qwen3VLForConditionalGeneration"),
     "janus": ("JanusConfig", "JanusModel", "JanusForConditionalGeneration"),
     # Dual-encoder (contrastive image/text embeddings); has no generation head.
     "siglip2": ("Siglip2Config", "Siglip2Model", None),
@@ -88,6 +89,15 @@ TINY_CONFIGS = {
         vision_config=dict(depth=2, hidden_size=32, intermediate_size=64, num_heads=2, out_hidden_size=64,
                            patch_size=4, temporal_patch_size=2, spatial_merge_size=2, window_size=16,
                            fullatt_block_indexes=[1]),
+        image_token_id=300, video_token_id=301, vision_start_token_id=302, vision_end_token_id=303,
+        tie_word_embeddings=False,
+    ),
+    "qwen3_vl": dict(
+        text_config=dict(_COMMON_TINY, head_dim=16, rope_parameters={"rope_type": "default", "rope_theta": 10000.0,
+                                                                     "mrope_section": [2, 3, 3]}),
+        vision_config=dict(depth=2, hidden_size=32, intermediate_size=64, num_heads=2, out_hidden_size=64,
+                           patch_size=4, temporal_patch_size=2, spatial_merge_size=2,
+                           num_position_embeddings=64, deepstack_visual_indexes=[0]),
         image_token_id=300, video_token_id=301, vision_start_token_id=302, vision_end_token_id=303,
         tie_word_embeddings=False,
     ),

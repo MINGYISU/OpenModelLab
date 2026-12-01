@@ -53,6 +53,14 @@ class VendoredModelTest(unittest.TestCase):
         with torch.no_grad():
             torch.testing.assert_close(ours(**inputs).logits, upstream(**inputs).logits, atol=1e-5, rtol=1e-5)
 
+        ours, upstream = self._upstream_pair("qwen3_vl", "Qwen3VLForConditionalGeneration")
+        grid = torch.tensor([[1, 4, 4]])  # 16 patches -> 4 merged image tokens (exercises deepstack)
+        ids = torch.cat([text[:, :2], torch.tensor([[302] + [300] * 4 + [303]]), text[:, 2:]], dim=1)
+        inputs = dict(input_ids=ids, pixel_values=torch.randn(16, 3 * 2 * 4 * 4), image_grid_thw=grid,
+                      mm_token_type_ids=(ids == 300).long())
+        with torch.no_grad():
+            torch.testing.assert_close(ours(**inputs).logits, upstream(**inputs).logits, atol=1e-5, rtol=1e-5)
+
         ours, upstream = self._upstream_pair("janus", "JanusForConditionalGeneration")
         ids = torch.cat([text[:, :2], torch.full((1, 16), 300), text[:, 2:]], dim=1)
         inputs = dict(input_ids=ids, pixel_values=torch.randn(1, 3, 16, 16))
