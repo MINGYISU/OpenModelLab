@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import json
 import math
+import time
 from pathlib import Path
 
 import torch
@@ -25,6 +26,8 @@ from finetune import utils
 from finetune.data.image_text import ImageTextCollator, ImageTextDataset, load_image_text_source
 from finetune.training.common import ResearchTrainer, finish, setup_model, training_arguments
 from finetune.training.embedding import RandContext, contrastive_loss, pool
+from finetune.training.lora import count_parameters
+from finetune.training.run_log import build_run_record, reset_peak_memory, write_run_record
 
 import torch.nn.functional as F
 
@@ -238,10 +241,16 @@ def run(config) -> dict:
         train_dataset=train_dataset, eval_dataset=eval_dataset, data_collator=collator,
         processing_class=processor, research_config=config,
     )
+    reset_peak_memory()
+    started = time.perf_counter()
     result = trainer.train(resume_from_checkpoint=config.train.resume_from)
+    wall_time = time.perf_counter() - started
     finish(trainer, config, model, processor, result, eval_dataset)
     if utils.is_main():
         final_temperature = float(current_temperature(trainer.accelerator.unwrap_model(trainer.model), cfg))
+        trainable, total = count_parameters(trainer.model)
+        write_run_record(config.run.output_dir, build_run_record(
+            config, trainer, wall_time, trainable, total, extra={"temperature": final_temperature}))
         Path(config.run.output_dir, "mm_embedding_config.json").write_text(json.dumps({
             "pooling": cfg.pooling, "normalize": cfg.normalize, "temperature": final_temperature,
             "image_prompt": cfg.image_prompt, "text_prompt": cfg.text_prompt, "min_pixels": cfg.min_pixels,

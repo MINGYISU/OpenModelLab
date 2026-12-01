@@ -1,4 +1,5 @@
 import copy
+import json
 import math
 import os
 import re
@@ -153,6 +154,7 @@ class EndToEndTest(unittest.TestCase):
             metrics = mm.run(config)
             files = {p.name for p in Path(tmp).iterdir()}
             saved = (Path(tmp) / "mm_embedding_config.json").read_text()
+            self.run_json = json.loads((Path(tmp) / "run.json").read_text())
         return config, metrics, files, saved
 
     def test_lora_training_runs_and_saves(self):
@@ -162,6 +164,14 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn("experiment.json", files)
         self.assertIn("visual", config.lora.target_modules)  # regex resolved from the freeze flags
         self.assertIn('"pooling": "last"', saved)
+        run = self.run_json
+        self.assertEqual(run["resolved"]["effective_batch_size"], 4)
+        self.assertEqual(run["resolved"]["steps_run"], 2)
+        self.assertEqual(len(run["loss_curve"]), 2)
+        self.assertGreater(run["train"]["samples_per_s"], 0)
+        self.assertEqual(run["config"]["lora"]["r"], 4)
+        self.assertEqual(run["versions"]["torch"], torch.__version__)
+        self.assertIn("flash_attn", run["versions"])
 
     def test_gradcache_mean_pooling_and_full_finetune(self):
         _, metrics, *_ = self.run_stage(lora={"enabled": False}, mm_embed={"gradcache": True, "chunk_size": 2,

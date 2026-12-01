@@ -128,6 +128,13 @@ def cmd_report(args) -> None:
     print(report["latex"] if args.latex else report["markdown"])
 
 
+def cmd_mm_report(args) -> None:
+    from finetune.eval.mm_report import write_mm_report
+
+    report = write_mm_report(args.results, args.out, args.dataset, args.base, args.title)
+    print(report["markdown"])
+
+
 def cmd_variants(args) -> None:
     from finetune.variants import available_variants
 
@@ -257,6 +264,14 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--out", help="write report.md, results.csv, table.tex to this directory")
     report.add_argument("--latex", action="store_true", help="print the LaTeX table instead of markdown")
     report.set_defaults(func=cmd_report)
+
+    mm = sub.add_parser("mm-report", help="ablation table for image-text embedding runs (joins run.json + eval results)")
+    mm.add_argument("results", nargs="+", help="results directories or files from `finetune eval mm_retrieval --results`")
+    mm.add_argument("--out", required=True, help="write mm_report.md, mm_runs.csv and mm_table.tex here")
+    mm.add_argument("--dataset", help="only this eval dataset (e.g. jxie_flickr8k-test)")
+    mm.add_argument("--base", help="run label of the base config; adds a ΔRSUM column")
+    mm.add_argument("--title", default="Image-text embedding results")
+    mm.set_defaults(func=cmd_mm_report)
 
     var = sub.add_parser("variants", help="list model variants, or build one and show what it changes")
     var.add_argument("variant", nargs="?", help="variant name or .py path")
