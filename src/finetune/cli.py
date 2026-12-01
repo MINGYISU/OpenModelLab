@@ -236,6 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--pooling", default="mean")
     ev.add_argument("--mm-pooling", help="mm_retrieval: pooling when the model has no mm_embedding_config.json "
                                          "(zero-shot); default last")
+    ev.add_argument("--workers", type=int, default=8, help="mm_retrieval: DataLoader workers for image preprocessing")
     ev.add_argument("--min-pixels", type=int, help="mm_retrieval: override image min pixels")
     ev.add_argument("--max-pixels", type=int, help="mm_retrieval: override image max pixels")
     ev.add_argument("--tasks", default="gsm8k", help="benchmarks: comma-separated lm-eval tasks")

@@ -62,13 +62,27 @@ def similarity_metrics(sim: torch.Tensor, caption_image: torch.Tensor) -> dict:
     return metrics
 
 
+class _ImageBatches(torch.utils.data.Dataset):
+    """Pre-processed image batches, so DataLoader workers can run the (CPU-heavy) processor in parallel."""
+
+    def __init__(self, collator, images, batch_size):
+        self.collator, self.images, self.batch_size = collator, images, batch_size
+
+    def __len__(self):
+        return -(-len(self.images) // self.batch_size)
+
+    def __getitem__(self, index):
+        return self.collator.encode_images(self.images[index * self.batch_size:(index + 1) * self.batch_size])
+
+
 @torch.no_grad()
-def embed_images(model, collator, images, settings, batch_size=64) -> torch.Tensor:
+def embed_images(model, collator, images, settings, batch_size=64, num_workers=0) -> torch.Tensor:
     cfg = MMEmbedConfig(pooling=settings["pooling"], normalize=settings["normalize"])
     device = next(model.parameters()).device
+    loader = torch.utils.data.DataLoader(_ImageBatches(collator, images, batch_size), batch_size=None,
+                                         shuffle=False, num_workers=num_workers)  # order is preserved
     out = []
-    for start in range(0, len(images), batch_size):
-        batch = collator.encode_images(images[start:start + batch_size])
+    for batch in loader:
         chunk = {k: v.to(device) for k, v in batch.items()}
         out.append(encode_chunk(model, chunk, cfg).cpu())
     return torch.cat(out)
@@ -86,7 +100,7 @@ def embed_captions(model, collator, texts, settings, batch_size=256) -> torch.Te
 
 
 def evaluate_retrieval(model, processor, source, settings: dict, max_samples: int | None = None,
-                       batch_size: int = 64) -> dict:
+                       batch_size: int = 64, num_workers: int = 0) -> dict:
     """`source`: indexable rows with `image` and caption columns (see data/image_text.py)."""
     model.eval()
     collator = ImageTextCollator(processor, image_prompt=settings["image_prompt"], text_prompt=settings["text_prompt"],
@@ -100,7 +114,7 @@ def evaluate_retrieval(model, processor, source, settings: dict, max_samples: in
         for caption in _captions(row):
             captions.append(caption)
             owner.append(index)
-    image_reps = embed_images(model, collator, images, settings, batch_size)
+    image_reps = embed_images(model, collator, images, settings, batch_size, num_workers)
     caption_reps = embed_captions(model, collator, captions, settings, batch_size * 4)
     sim = image_reps.float() @ caption_reps.float().T
     return similarity_metrics(sim, torch.tensor(owner))
@@ -118,5 +132,6 @@ def run(args) -> tuple[dict, dict]:
     settings = mm_settings(args.adapter or args.model, pooling=args.mm_pooling,
                            min_pixels=args.min_pixels, max_pixels=args.max_pixels)
     source = load_image_text_source(parse_data_spec(args.data or "hf:jxie/flickr8k:test"))
-    metrics = evaluate_retrieval(model, processor, source, settings, args.max_samples, args.batch_size)
+    metrics = evaluate_retrieval(model, processor, source, settings, args.max_samples, args.batch_size,
+                                 args.workers)
     return metrics, {**settings, "data": args.data or "hf:jxie/flickr8k:test", "zero_shot": args.adapter is None}

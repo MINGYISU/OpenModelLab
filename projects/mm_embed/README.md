@@ -42,7 +42,7 @@ Note: the GPUs on this machine are shared, and only ~20 GB per GPU was free when
 | Temperature | `temp_0.01`, `temp_0.05`, `temp_learnable` | base is fixed 0.02 |
 | Attention | `attn_flash` | sdpa vs FlashAttention-2, speed and memory. **Skipped: flash-attn is not installed** (no CUDA 13 toolkit on this box) |
 
-13 runs × 2 seeds (`study.yaml`), plus the zero-shot baseline. Run names get `_seed<k>` appended; the
+The base run uses 2 seeds (42, 43) to measure seed noise (RSUM ±0.3); each ablation uses 1 seed (42) to save time, so only differences well above that noise are meaningful. Plus the zero-shot baseline (`study.yaml`). Run names get `_seed<k>` appended; the
 report merges seeds into mean ± std.
 
 ## Outputs

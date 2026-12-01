@@ -1,6 +1,6 @@
 # The experiment matrix, read by run_study.py. Each run = a config file (base + overrides) x seeds.
 name: flickr8k-qwen3vl-2b
-seeds: [42, 43]
+seeds: [42]                                      # default; the base run overrides it with two seeds
 output_root: projects/mm_embed/outputs/runs      # <output_root>/<run>_seed<k>/  (weights, run.json, logs)
 results_dir: projects/mm_embed/results/raw       # one eval record per run (+ the zero-shot baseline)
 report_dir: projects/mm_embed/results            # mm_report.md, mm_runs.csv, mm_table.tex
@@ -11,7 +11,7 @@ eval:
 zero_shot: true                                  # also evaluate the untrained model once ("zero-shot" row)
 base_run: base                                   # ΔRSUM in the table is relative to this run
 runs:
-  - {name: base,            config: configs/base.yaml}
+  - {name: base,            config: configs/base.yaml, seeds: [42, 43]}
   # pooling
   - {name: pool_mean,       config: configs/ablations/pool_mean.yaml}
   # batch size (same 25.6k training pairs; larger batches via GradCache)

@@ -56,6 +56,10 @@ class EvaluateRetrievalTest(unittest.TestCase):
         m = evaluate_retrieval(model, AutoProcessor.from_pretrained(MODEL), make_synthetic_records(6, size=48),
                                settings, batch_size=3)
         self.assertEqual((m["n_images"], m["n_captions"]), (6, 30))
+        # DataLoader workers must give identical embeddings in identical order
+        again = evaluate_retrieval(model, AutoProcessor.from_pretrained(MODEL), make_synthetic_records(6, size=48),
+                                   settings, batch_size=3, num_workers=2)
+        self.assertEqual(m, again)
         self.assertTrue(0 <= m["i2t_r1"] <= m["i2t_r5"] <= m["i2t_r10"] <= 100)
         self.assertTrue(0 <= m["t2i_r1"] <= m["t2i_r10"] <= 100)
 

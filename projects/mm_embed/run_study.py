@@ -68,7 +68,7 @@ def plan(study: dict, only: set[str] | None = None, exclude: set[str] | None = N
         if not available(run.get("requires")):
             print(f"skip {run['name']}: requires {run['requires']}, which is not installed", file=sys.stderr)
             continue
-        for seed in study["seeds"]:
+        for seed in run.get("seeds", study["seeds"]):
             name = f"{run['name']}_seed{seed}"
             out = ROOT / study["output_root"] / name
             train = ["train", str(HERE / run["config"]), "--set", f"run.name={name}", "--set", f"run.output_dir={out}",
