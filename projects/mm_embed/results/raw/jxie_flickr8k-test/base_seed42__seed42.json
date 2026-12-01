@@ -1,0 +1,38 @@
+{
+  "label": "base_seed42",
+  "dataset": "jxie_flickr8k-test",
+  "task": "mm_retrieval",
+  "seed": 42,
+  "scores": {
+    "i2t_r1": 89.89999890327454,
+    "i2t_r5": 98.7999975681305,
+    "i2t_r10": 99.80000257492065,
+    "t2i_r1": 79.18000221252441,
+    "t2i_r5": 95.39999961853027,
+    "t2i_r10": 98.18000197410583,
+    "rsum": 561.2600028514862,
+    "n_images": 1000,
+    "n_captions": 5000
+  },
+  "ci95": {},
+  "per_example": {},
+  "n": null,
+  "model": "/home/mingyi/AI-Projects/FineTune/projects/mm_embed/outputs/runs/base_seed42",
+  "variant": null,
+  "reference": false,
+  "num_parameters": 2127532032,
+  "settings": {
+    "pooling": "last",
+    "normalize": true,
+    "image_prompt": "\nSummarize the above image in one word:",
+    "text_prompt": "{text}\nSummarize the above sentence in one word:",
+    "min_pixels": 65536,
+    "max_pixels": 262144,
+    "max_text_length": 77,
+    "temperature": 0.02,
+    "data": "hf:jxie/flickr8k:test",
+    "zero_shot": false
+  },
+  "git_sha": "d27039eb816f5ba4c1fcd722f15f1a4505d4a7bf-dirty",
+  "created": "2026-12-01T20:07:52+00:00"
+}

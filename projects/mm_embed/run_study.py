@@ -86,7 +86,8 @@ def plan(study: dict, only: set[str] | None = None, exclude: set[str] | None = N
 
 def run_job(job: dict, gpu: str, dry: bool) -> int:
     env = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu, "TOKENIZERS_PARALLELISM": "false"}
-    job["log_dir"].mkdir(parents=True, exist_ok=True)
+    if not dry:
+        job["log_dir"].mkdir(parents=True, exist_ok=True)
     for step in job["steps"]:
         kind, args = step[0], step[1]
         if len(step) > 2 and step[2]:
@@ -136,7 +137,9 @@ def schedule(jobs: list[dict], gpus: list[str], dry: bool) -> dict:
 def report(study: dict) -> None:
     command = [sys.executable, "-m", "finetune.cli", "mm-report", str(ROOT / study["results_dir"]),
                "--out", str(ROOT / study["report_dir"]), "--title", f"{study['name']}: image-text embeddings"]
-    if study.get("base_run"):
+    dataset = eval_dataset_name(study["eval"]["data"])
+    base_done = list((ROOT / study["results_dir"] / dataset).glob(f"{slug(study.get('base_run') or '-')}_seed*.json"))
+    if study.get("base_run") and base_done:  # ΔRSUM needs at least one finished base run
         command += ["--base", study["base_run"]]
     subprocess.check_call(command, cwd=ROOT)
 
