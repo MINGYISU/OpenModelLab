@@ -32,12 +32,19 @@ def load_model(path: str, revision: str | None = None, dtype: str = "bfloat16",
     }
     if revision is not None:
         kwargs["revision"] = revision
+        kwargs["tokenizer_revision"] = revision
     return LLM(**kwargs)
 
 
-def generate(model, prompts: list[str], max_new_tokens: int, temperature: float, top_p: float,
+def generate(model, prompts: list[list[int]], max_new_tokens: int, temperature: float, top_p: float,
              num_samples: int) -> list[str | list[str]]:
-    """Generate text from already formatted prompts with vLLM."""
+    """Generate text from tokenized prompts (lists of token ids) with vLLM.
+
+    Prompts are passed as token ids so vLLM does not add special tokens (e.g. a second BOS)
+    on top of the chat template.
+    """
+    if num_samples > 1 and temperature <= 0:
+        raise ValueError("num_samples > 1 needs temperature > 0 (greedy decoding gives identical samples)")
     try:
         from vllm import SamplingParams
     except ImportError as exc:
@@ -49,7 +56,7 @@ def generate(model, prompts: list[str], max_new_tokens: int, temperature: float,
         top_p=top_p if temperature > 0 else 1.0,
         n=num_samples,
     )
-    outputs = model.generate(prompts, sampling_params=sampling_params, use_tqdm=False)
+    outputs = model.generate([{"prompt_token_ids": ids} for ids in prompts], sampling_params=sampling_params, use_tqdm=False)
     results = []
     for request in outputs:
         completions = [completion.text for completion in request.outputs]

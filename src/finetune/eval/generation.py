@@ -91,11 +91,10 @@ def generate(model, tokenizer, prompts, max_new_tokens=256, temperature=0.0, top
     if backend == "vllm":
         from finetune.eval.vllm_inference import generate as vllm_generate
 
-        results = []
-        for start in range(0, len(texts), batch_size):
-            results.extend(vllm_generate(model, texts[start:start + batch_size], max_new_tokens,
-                                         temperature, top_p, num_samples))
-        return results
+        # Same tokenization as the transformers path: the chat template already wrote any BOS token.
+        # All prompts go in one call (batch_size is ignored) so vLLM can batch continuously.
+        token_ids = tokenizer(texts, add_special_tokens=False)["input_ids"]
+        return vllm_generate(model, token_ids, max_new_tokens, temperature, top_p, num_samples)
     if backend != "transformers":
         raise ValueError(f"Unknown inference backend {backend!r}; choose 'transformers' or 'vllm'")
 
