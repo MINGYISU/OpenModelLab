@@ -23,6 +23,7 @@ STAGES = {
     "dpo": "finetune.training.dpo",
     "grpo": "finetune.training.grpo",
     "embed": "finetune.training.embedding",
+    "mm_embed": "finetune.training.mm_embedding",
 }
 
 

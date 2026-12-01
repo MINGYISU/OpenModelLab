@@ -45,7 +45,7 @@ class ModelConfig:
 class DataConfig:
     train: Any = None                  # JSONL path or {"hf": name, "config":..., "split":..., "streaming":...}
     eval: Any = None
-    format: str | None = None          # inferred from stage: text, chat, preference, rl, contrastive
+    format: str | None = None          # inferred from stage: text, chat, preference, rl, contrastive, image_text
     max_length: int = 2048
     loss_on: str = "all"               # SFT: "all" non-padding tokens or "assistant" tokens only
     packing: bool = False              # pretraining: pack documents into fixed-length blocks
@@ -71,7 +71,7 @@ class LoraConfig:
 
 @dataclass
 class TrainConfig:
-    stage: str = "sft"                 # pretrain, sft, dpo, grpo, embed
+    stage: str = "sft"                 # pretrain, sft, dpo, grpo, embed, mm_embed
     backend: str = "trainer"           # "trainer" (transformers.Trainer) or "loop" (raw PyTorch)
     epochs: float = 1.0
     max_steps: int = -1
@@ -144,6 +144,27 @@ class EmbedConfig:
 
 
 @dataclass
+class MMEmbedConfig:
+    """Image-text embedding (stage `mm_embed`): symmetric InfoNCE between image and caption embeddings."""
+    pooling: str = "last"              # last (EOS token), mean, cls
+    normalize: bool = True
+    temperature: float = 0.02          # fixed value, or the initial value when learnable_temperature
+    learnable_temperature: bool = False
+    symmetric_loss: bool = True        # average image->text and text->image InfoNCE; False = image->text only
+    freeze_vision: bool = True         # freeze the vision tower (LoRA, if enabled, then skips it too)
+    freeze_merger: bool = False        # also freeze the vision->language merger/deepstack mergers
+    min_pixels: int = 65536            # image area bounds (Qwen3-VL: one visual token = 32x32 px)
+    max_pixels: int = 262144           # 262144 px -> at most 256 visual tokens
+    image_prompt: str = "\nSummarize the above image in one word:"
+    text_prompt: str = "{text}\nSummarize the above sentence in one word:"
+    max_text_length: int = 77          # caption tokens kept before the prompt suffix is added
+    gradcache: bool = False            # large effective batches in constant memory
+    chunk_size: int = 16               # GradCache sub-batch size
+    gather_across_devices: bool = True # all-gather embeddings so every rank's batch is negatives
+    eval_batch_size: int = 64
+
+
+@dataclass
 class ExperimentConfig:
     run: RunConfig = field(default_factory=RunConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
@@ -153,6 +174,7 @@ class ExperimentConfig:
     dpo: DPOConfig = field(default_factory=DPOConfig)
     grpo: GRPOConfig = field(default_factory=GRPOConfig)
     embed: EmbedConfig = field(default_factory=EmbedConfig)
+    mm_embed: MMEmbedConfig = field(default_factory=MMEmbedConfig)
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)

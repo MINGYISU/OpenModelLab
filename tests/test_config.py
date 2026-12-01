@@ -24,6 +24,19 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.train.grad_accum, 4)
         self.assertEqual(config.lora.target_modules, ["q_proj", "v_proj"])
 
+    def test_mm_embed_section_and_stage(self):
+        from finetune.cli import STAGES
+
+        config = from_dict({"train": {"stage": "mm_embed"}, "mm_embed": {"pooling": "mean", "temperature": "5e-2",
+                                                                         "max_pixels": "262144"}})
+        self.assertIn(config.train.stage, STAGES)
+        self.assertEqual((config.mm_embed.pooling, config.mm_embed.temperature), ("mean", 0.05))
+        self.assertEqual(config.mm_embed.max_pixels, 262144)
+        self.assertTrue(config.mm_embed.freeze_vision)
+        self.assertIn("mm_embed", config.to_dict())
+        with self.assertRaisesRegex(ValueError, "Unknown keys in \\[mm_embed\\]"):
+            from_dict({"mm_embed": {"temp": 1}})
+
     def test_unknown_keys_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unknown keys in \\[train\\]"):
             from_dict({"train": {"learning_rate": 1}})
