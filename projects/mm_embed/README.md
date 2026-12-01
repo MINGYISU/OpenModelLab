@@ -31,6 +31,32 @@ Finished jobs are skipped, so reruns resume. Logs: `outputs/runs/<run>_seed<k>/j
 trainer's TensorBoard files (`tensorboard --logdir projects/mm_embed/outputs/runs`).
 Note: the GPUs on this machine are shared, and only ~20 GB per GPU was free when this was set up.
 
+## Status (2026-12-01, paused)
+
+Done: zero-shot baseline and the base config with 2 seeds. The ablations were started and then
+**stopped unfinished** (8 jobs were 5–60% through when we paused; nothing is saved from them because
+checkpoints are disabled, so they restart from scratch). To continue: `GPUS=0,1,2,3,4,5,6,7 projects/mm_embed/run.sh ablations`.
+
+| Run | i2t R@1 | i2t R@5 | i2t R@10 | t2i R@1 | t2i R@5 | t2i R@10 | RSUM (max 600) |
+|---|---|---|---|---|---|---|---|
+| zero-shot | 0.1 | 0.6 | 1.2 | 0.1 | 0.5 | 1.0 | 3.5 |
+| base (seeds 42, 43) | 89.2 ± 1.0 | 98.9 ± 0.1 | 99.9 ± 0.1 | 79.2 ± 0.1 | 95.6 ± 0.3 | 98.3 ± 0.2 | 561.0 ± 0.3 |
+
+Full table with the config columns: `results/mm_report.md`. Base run: 11.3 GB peak GPU memory, 63–84 min
+for 400 steps.
+
+What we learned for the next session:
+
+- **Time is the constraint.** GPUs are shared with another user (about 28 GB and 100% utilization on each),
+  so a 400-step run takes about 1–1.5 h. The 12 single-seed ablations need roughly 2.5–3 h on 8 GPUs.
+- `bs_256` and `bs_1024` (GradCache) are the slowest, about 2 h each, since GradCache encodes every sample
+  twice. If time is short, run them last or with fewer steps.
+- The base RSUM is already 561 of 600, and seed noise is about ±0.3, so only ablation gaps above a few
+  RSUM points mean anything. Ablations use a single seed.
+- Retrieval eval now preprocesses images in DataLoader workers (`--workers`, default 8), which should take
+  far less than the ~6–10 minutes of the first version.
+- Not done: the flash-attention ablation (flash-attn needs a CUDA 13 toolkit that this machine lacks).
+
 ## Ablations (`configs/ablations/`, each inherits `configs/base.yaml`)
 
 | Factor | Runs | Notes |
