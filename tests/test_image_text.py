@@ -30,6 +30,18 @@ class ImageTextDataTest(unittest.TestCase):
             seen.add(item["text"])
         self.assertGreater(len(seen), 8)  # captions vary across rows/colours
 
+    def test_shuffled_epoch_visits_each_image_once_so_batches_have_no_duplicates(self):
+        from torch.utils.data import DataLoader
+
+        records = make_synthetic_records(16, size=24)  # 8 colours, so captions repeat but pixels are distinct noise
+        dataset = ImageTextDataset(records, train=True, seed=3)
+        for index in range(16):  # index i is always image i
+            self.assertEqual(dataset[index]["image"].tobytes(), records[index]["image"].convert("RGB").tobytes())
+        loader = DataLoader(dataset, batch_size=8, shuffle=True, collate_fn=lambda rows: [r["image"].tobytes() for r in rows])
+        seen = [image for batch in loader for image in batch]
+        self.assertEqual(len(seen), 16)
+        self.assertEqual(len(set(seen)), 16)  # every image exactly once per epoch, none repeated within a batch
+
     def test_eval_rows_keep_all_captions_and_max_samples(self):
         dataset = ImageTextDataset(make_synthetic_records(16), train=False, max_samples=5)
         self.assertEqual(len(dataset), 5)

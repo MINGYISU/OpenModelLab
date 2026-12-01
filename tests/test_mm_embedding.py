@@ -32,6 +32,38 @@ def tiny_model_cfg(**kw) -> ModelConfig:
     return ModelConfig(path="tiny:qwen3_vl", tokenizer=MODEL, dtype="float32", config_overrides=tiny_overrides(), **kw)
 
 
+class PoolingTest(unittest.TestCase):
+    def setUp(self):
+        # hidden[b, t] = b * 100 + t, so each pooled vector identifies exactly which positions were used
+        self.hidden = (torch.arange(2)[:, None] * 100 + torch.arange(5)[None, :]).float()[..., None].repeat(1, 1, 3)
+
+    def test_last_and_mean_with_right_padding(self):
+        mask = torch.tensor([[1, 1, 1, 0, 0], [1, 1, 1, 1, 1]])
+        last = mm.pool(self.hidden, mask, "last")
+        self.assertEqual(last[:, 0].tolist(), [2.0, 104.0])  # position length-1: the appended EOS
+        mean = mm.pool(self.hidden, mask, "mean")
+        self.assertEqual(mean[:, 0].tolist(), [1.0, 102.0])  # padding positions are ignored
+        self.assertEqual(mm.pool(self.hidden, mask, "cls")[:, 0].tolist(), [0.0, 100.0])
+        with self.assertRaises(ValueError):
+            mm.pool(self.hidden, mask, "max")
+
+    def test_last_pooling_needs_right_padding_and_the_collator_enforces_it(self):
+        from transformers import AutoProcessor
+
+        left = torch.tensor([[0, 0, 1, 1, 1], [1, 1, 1, 1, 1]])
+        wrong = mm.pool(self.hidden, left, "last")
+        self.assertEqual(wrong[0, 0].item(), 2.0)  # left padding: position length-1 is NOT the last token (4)
+        processor = AutoProcessor.from_pretrained(MODEL)
+        processor.tokenizer.padding_side = "left"
+        collator = ImageTextCollator(processor, min_pixels=1024, max_pixels=4096)
+        self.assertEqual(processor.tokenizer.padding_side, "right")
+        batch = collator.encode_texts(["a", "a much longer caption than the first one"])
+        mask = batch["attention_mask"]
+        self.assertEqual(mask[0].tolist(), [1] * int(mask[0].sum()) + [0] * int(mask.shape[1] - mask[0].sum()))
+        last = batch["input_ids"][torch.arange(2), mask.sum(1) - 1]
+        self.assertTrue(torch.all(last == processor.tokenizer.eos_token_id))
+
+
 class LossAndTargetsTest(unittest.TestCase):
     def test_symmetric_infonce_matches_hand_computation(self):
         image = torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]])
@@ -182,6 +214,37 @@ class EndToEndTest(unittest.TestCase):
         _, metrics, _, saved = self.run_stage(mm_embed={"learnable_temperature": True, "temperature": 0.1})
         self.assertTrue(math.isfinite(metrics["train_loss"]))
         self.assertIn('"temperature"', saved)
+
+    def test_train_eval_report_chain(self):
+        """train -> run.json -> retrieval result record -> ablation table, with the real file layout."""
+        from transformers import AutoProcessor
+
+        from finetune.eval.image_text_retrieval import evaluate_retrieval, mm_settings
+        from finetune.eval.mm_report import build_mm_report
+        from finetune.eval.results import load_results, write_result
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir, results = Path(tmp) / "run", Path(tmp) / "results"
+            config = self.config(str(run_dir), run={"name": "chain_seed7", "seed": 7, "output_dir": str(run_dir),
+                                                    "overwrite": True, "report_to": "none"},
+                                 data={"eval": None}, mm_embed={"pooling": "mean"})
+            mm.run(config)
+            run = json.loads((run_dir / "run.json").read_text())
+            self.assertEqual(run["config"]["mm_embed"]["pooling"], "mean")
+            torch.manual_seed(0)
+            model = build_model(tiny_model_cfg(), causal_lm=False).float()
+            settings = mm_settings(str(run_dir), min_pixels=1024, max_pixels=4096)
+            self.assertEqual(settings["pooling"], "mean")  # read back from mm_embedding_config.json
+            metrics = evaluate_retrieval(model, AutoProcessor.from_pretrained(MODEL),
+                                         make_synthetic_records(4, size=48), settings, batch_size=2)
+            info = {"variant": None, "seed": 7, "run_name": "chain_seed7", "trained": True, "num_parameters": 1}
+            write_result(results, label="chain_seed7", dataset="synthetic", task="mm_retrieval", seed=7,
+                         result=metrics, model=str(run_dir), info=info)
+            report = build_mm_report(load_results(results))
+            row = next(l for l in report["markdown"].splitlines() if l.startswith("| chain "))
+            self.assertIn("| mean |", row)  # pooling column comes from the run's own run.json
+            self.assertIn("r4/α8", row)
+            self.assertIn("| 7 |", row)
 
     def test_invalid_combinations_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
