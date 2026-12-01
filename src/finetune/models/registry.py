@@ -20,12 +20,23 @@ FAMILY_CLASSES = {
     "deepseek_v3": ("DeepseekV3Config", "DeepseekV3Model", "DeepseekV3ForCausalLM"),
     "glm4": ("Glm4Config", "Glm4Model", "Glm4ForCausalLM"),
     "glm4_moe": ("Glm4MoeConfig", "Glm4MoeModel", "Glm4MoeForCausalLM"),
+    "gpt_oss": ("GptOssConfig", "GptOssModel", "GptOssForCausalLM"),
+    # Text-only Gemma 3 (gemma-3-1b, or the language model of a multimodal checkpoint).
+    # Source lives in finetune/models/gemma3/ (see MODULE_ALIASES).
+    "gemma3_text": ("Gemma3TextConfig", "Gemma3TextModel", "Gemma3ForCausalLM"),
+    "qwen3_moe": ("Qwen3MoeConfig", "Qwen3MoeModel", "Qwen3MoeForCausalLM"),
+    "mixtral": ("MixtralConfig", "MixtralModel", "MixtralForCausalLM"),
+    "olmo3": ("Olmo3Config", "Olmo3Model", "Olmo3ForCausalLM"),
+    "qwen3_next": ("Qwen3NextConfig", "Qwen3NextModel", "Qwen3NextForCausalLM"),
     # Multimodal: the third class is the generation head (image+text -> text, or image tokens for Janus).
     "qwen2_5_vl": ("Qwen2_5_VLConfig", "Qwen2_5_VLModel", "Qwen2_5_VLForConditionalGeneration"),
     "janus": ("JanusConfig", "JanusModel", "JanusForConditionalGeneration"),
     # Dual-encoder (contrastive image/text embeddings); has no generation head.
     "siglip2": ("Siglip2Config", "Siglip2Model", None),
 }
+
+# model_type -> vendored package, when they differ.
+MODULE_ALIASES = {"gemma3_text": "gemma3"}
 
 _COMMON_TINY = dict(
     vocab_size=320, hidden_size=64, intermediate_size=128, num_hidden_layers=2,
@@ -49,6 +60,22 @@ TINY_CONFIGS = {
         n_shared_experts=1, num_experts_per_tok=2, first_k_dense_replace=1, kv_lora_rank=16,
         q_lora_rank=32, qk_rope_head_dim=8, qk_nope_head_dim=8, v_head_dim=16,
         n_group=2, topk_group=1, num_mtp_layers=0,
+    ),
+    "gpt_oss": dict(
+        _COMMON_TINY, head_dim=16, num_local_experts=4, num_experts_per_tok=2, sliding_window=8,
+        layer_types=["sliding_attention", "full_attention"],
+    ),
+    "gemma3_text": dict(
+        _COMMON_TINY, head_dim=16, sliding_window=8, sliding_window_pattern=2,
+        layer_types=["sliding_attention", "full_attention"],
+    ),
+    "qwen3_moe": dict(_COMMON_TINY, head_dim=16, moe_intermediate_size=32, num_experts=4, num_experts_per_tok=2),
+    "mixtral": dict(_COMMON_TINY, num_local_experts=4, num_experts_per_tok=2),
+    "olmo3": dict(_COMMON_TINY, sliding_window=8, layer_types=["sliding_attention", "full_attention"]),
+    "qwen3_next": dict(
+        _COMMON_TINY, head_dim=16, moe_intermediate_size=32, shared_expert_intermediate_size=32, num_experts=4,
+        num_experts_per_tok=2, layer_types=["linear_attention", "full_attention"], linear_num_key_heads=2,
+        linear_num_value_heads=4, linear_key_head_dim=8, linear_value_head_dim=8, linear_conv_kernel_dim=4,
     ),
     "glm4": dict(_COMMON_TINY, head_dim=16, pad_token_id=0, eos_token_id=1),
     "glm4_moe": dict(
@@ -93,7 +120,7 @@ class Family:
 def get_family(name: str) -> Family:
     if name not in FAMILY_CLASSES:
         raise ValueError(f"No vendored model for family {name!r}; available: {sorted(FAMILY_CLASSES)}")
-    module = importlib.import_module(f"finetune.models.{name}")
+    module = importlib.import_module(f"finetune.models.{MODULE_ALIASES.get(name, name)}")
     return Family(name, *(getattr(module, cls) if cls else None for cls in FAMILY_CLASSES[name]))
 
 
@@ -147,6 +174,8 @@ def build_model(model_cfg, *, causal_lm: bool = True, dtype: str | None = None):
         raise ValueError(f"Family {family.name!r} has no generation head; build it with causal_lm=False")
     torch_dtype = _dtype(dtype or model_cfg.dtype)
     attn = model_cfg.attn_implementation
+    if attn == "sdpa" and not getattr(cls, "_supports_sdpa", True):
+        attn = "eager"  # e.g. gpt_oss: attention sinks have no SDPA kernel
     tiny = model_cfg.path.startswith("tiny:")
     saved = None if tiny else read_config_json(model_cfg.path, model_cfg.revision).get(SPEC_KEY)
     variant, variant_args = model_cfg.variant, model_cfg.variant_args

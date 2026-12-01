@@ -18,6 +18,12 @@ and saving), attention kernels, caching, masking utilities, generation and `Trai
 | `qwen2_5_vl` | `transformers/models/qwen2_5_vl/` | Qwen2.5-VL (image/video + text -> text); base for GME / VLM2Vec / jina-v4 embedders |
 | `siglip2` | `transformers/models/siglip2/` | SigLIP2 dual encoder (contrastive image/text embeddings; no generation head, use `causal_lm=False`) |
 | `janus` | `transformers/models/janus/` | Janus / Janus-Pro (image understanding + image-token generation) |
+| `gpt_oss` | `transformers/models/gpt_oss/` | gpt-oss-20b / 120b (MoE, attention sinks, alternating sliding/full attention). No SDPA kernel: `sdpa` falls back to `eager` |
+| `gemma3` (registered as `gemma3_text`) | `transformers/models/gemma3/` | Gemma 3 text models (gemma-3-1b; QK-norm, 5:1 local/global attention). The multimodal `Gemma3Model` is vendored but not registered: it needs a SigLIP tower via `AutoModel` |
+| `qwen3_moe` | `transformers/models/qwen3_moe/` | Qwen3-30B-A3B, Qwen3-235B-A22B (top-k MoE) |
+| `mixtral` | `transformers/models/mixtral/` | Mixtral 8x7B / 8x22B (sliding-window attention + sparse MoE) |
+| `olmo3` | `transformers/models/olmo3/` | OLMo 3 (fully open data and recipes; QK-norm, post-norm, sliding window) |
+| `qwen3_next` | `transformers/models/qwen3_next/` | Qwen3-Next-80B-A3B (gated DeltaNet linear attention + full attention + MoE). Uses a slow torch fallback unless `flash-linear-attention` is installed |
 
 Only `configuration_*.py` and `modeling_*.py` are vendored. Multimodal processors
 (image preprocessing, tokenizers) still come from `transformers`.
@@ -50,3 +56,5 @@ Only `configuration_*.py` and `modeling_*.py` are vendored. Multimodal processor
   vendored `finetune.models.llama.LlamaModel` instead of `transformers.AutoModel`, so no
   upstream model class is used. Weight names are unchanged; parity is checked by
   `tests/test_models.py`. Re-vendoring reverts this; re-apply it afterwards.
+- `registry.py` (2026-12-01): `build_model` maps `attn_implementation: sdpa` to `eager` for classes
+  with `_supports_sdpa = False` (gpt_oss), and `MODULE_ALIASES` maps `gemma3_text` to the `gemma3` package.

@@ -15,7 +15,8 @@ from pathlib import Path
 
 import transformers
 
-FAMILIES = ["qwen2", "qwen3", "llama", "deepseek_v2", "deepseek_v3", "glm4", "glm4_moe", "qwen2_5_vl", "siglip2", "janus"]
+FAMILIES = ["qwen2", "qwen3", "llama", "deepseek_v2", "deepseek_v3", "glm4", "glm4_moe", "qwen2_5_vl", "siglip2", "janus",
+            "gpt_oss", "gemma3", "qwen3_moe", "mixtral", "olmo3", "qwen3_next"]
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "src" / "finetune" / "models"
 UPSTREAM = Path(transformers.__file__).parent / "models"
