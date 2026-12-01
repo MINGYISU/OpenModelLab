@@ -48,7 +48,16 @@ def run_eval(args) -> dict:
 
     rows, settings = None, {}
     dataset = args.dataset or (Path(args.data).parent.name if args.data else args.task)
-    if args.task == "task":
+    if args.task == "mm_retrieval":
+        from finetune.eval.image_text_retrieval import run as run_mm_retrieval
+
+        result, settings = run_mm_retrieval(args)
+        summary = result
+        if not args.dataset:
+            dataset = settings["data"].replace("hf:", "").replace(":", "-").replace("/", "_")
+        if args.label is None and settings["zero_shot"]:
+            args.label = "zero-shot"
+    elif args.task == "task":
         result, rows, settings, dataset = _task(args)
         summary = {"n": result["n"], "scores": result["scores"], "ci95": result["ci95"]}
         if args.output:

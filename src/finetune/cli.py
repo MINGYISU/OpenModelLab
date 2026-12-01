@@ -205,13 +205,14 @@ def build_parser() -> argparse.ArgumentParser:
     gen.set_defaults(func=cmd_generate)
 
     ev = sub.add_parser("eval", help="evaluate a model")
-    ev.add_argument("task", choices=["task", "ppl", "reasoning", "retrieval", "benchmarks"],
+    ev.add_argument("task", choices=["task", "ppl", "reasoning", "retrieval", "benchmarks", "mm_retrieval"],
                     help="task: generate on a dataset's eval split and score it with its metrics")
     _model_args(ev)
     ev.add_argument("--recipe", help="task: dataset recipe (prompts, references, METRICS); data defaults to "
                                      "data/<recipe>/eval.jsonl")
     ev.add_argument("--data", help="JSONL: text (ppl), prompt/answer (reasoning, task), messages (task), "
-                                   "query/positive (retrieval)")
+                                   "query/positive (retrieval); mm_retrieval: synthetic, hf:<dataset>[:<split>] "
+                                   "or JSONL (default hf:jxie/flickr8k:test)")
     ev.add_argument("--metrics", help="task: comma-separated metric names (default: the recipe's METRICS)")
     ev.add_argument("--extract", choices=sorted(EXTRACTOR_NAMES), help="task: prediction cleanup before scoring")
     ev.add_argument("--system", help="task: system prompt")
@@ -226,6 +227,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--max-new-tokens", type=int, help="default: 256 (task, or the recipe's GENERATION), 1024 (reasoning)")
     ev.add_argument("--template-kwargs", default="{}")
     ev.add_argument("--pooling", default="mean")
+    ev.add_argument("--mm-pooling", help="mm_retrieval: pooling when the model has no mm_embedding_config.json "
+                                         "(zero-shot); default last")
+    ev.add_argument("--min-pixels", type=int, help="mm_retrieval: override image min pixels")
+    ev.add_argument("--max-pixels", type=int, help="mm_retrieval: override image max pixels")
     ev.add_argument("--tasks", default="gsm8k", help="benchmarks: comma-separated lm-eval tasks")
     ev.add_argument("--output", help="write per-example results to this JSONL")
     ev.add_argument("--results", metavar="DIR", help="store a result record here for `finetune report`")
