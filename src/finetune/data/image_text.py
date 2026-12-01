@@ -82,7 +82,7 @@ class ImageTextDataset:
         self.source, self.train = source, train
         self.size = len(source) if max_samples is None else min(max_samples, len(source))
         self.rng = random.Random(seed)
-        if train:  # distinct images are what keeps in-batch negatives clean
+        if train and isinstance(source, list):  # distinct images keep in-batch negatives clean
             paths = [r["image"] for r in (source[i] for i in range(self.size)) if isinstance(r["image"], (str, Path))]
             if len(set(map(str, paths))) != len(paths):
                 raise ValueError("Duplicate image paths in training data; merge captions into one row per image")
