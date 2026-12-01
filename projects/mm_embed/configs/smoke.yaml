@@ -1,0 +1,8 @@
+# Pipeline smoke test: the real Qwen3-VL-2B on 1 GPU, 32 synthetic colour-square images, 6 steps.
+# Loss stays near chance (few colours -> duplicate colours in a batch); this only checks that
+# train -> run.json -> adapter -> eval -> report all run.
+base: base.yaml
+run: {name: smoke, output_dir: projects/mm_embed/outputs/smoke/run}
+data: {train: synthetic, eval: synthetic, max_eval_samples: 16}
+train: {max_steps: 6, per_device_batch_size: 16, eval_steps: 3, dataloader_num_workers: 0}
+mm_embed: {max_pixels: 65536}

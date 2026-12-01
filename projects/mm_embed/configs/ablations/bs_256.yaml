@@ -1,0 +1,4 @@
+base: ../base.yaml
+# Batch 256 via GradCache, 100 steps (same 25.6k pairs as base).
+train: {per_device_batch_size: 256, max_steps: 100, eval_steps: 50}
+mm_embed: {gradcache: true, chunk_size: 32}

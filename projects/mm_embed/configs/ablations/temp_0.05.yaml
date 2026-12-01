@@ -1,0 +1,3 @@
+base: ../base.yaml
+# Temperature 0.05.
+mm_embed: {temperature: 0.05}

@@ -1,0 +1,3 @@
+base: ../base.yaml
+# No warmup.
+train: {warmup_ratio: 0.0}

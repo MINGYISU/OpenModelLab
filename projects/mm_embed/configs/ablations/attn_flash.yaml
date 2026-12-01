@@ -1,0 +1,3 @@
+base: ../base.yaml
+# FlashAttention-2 (needs flash-attn; compare speed and memory, recall should match base). Skipped when flash-attn is missing.
+model: {attn_implementation: flash_attention_2}

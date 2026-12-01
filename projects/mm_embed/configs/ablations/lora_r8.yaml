@@ -1,0 +1,3 @@
+base: ../base.yaml
+# LoRA rank 8 (alpha 16).
+lora: {r: 8, alpha: 16}

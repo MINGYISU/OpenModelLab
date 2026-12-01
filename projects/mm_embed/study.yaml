@@ -1,0 +1,33 @@
+# The experiment matrix, read by run_study.py. Each run = a config file (base + overrides) x seeds.
+name: flickr8k-qwen3vl-2b
+seeds: [42, 43]
+output_root: projects/mm_embed/outputs/runs      # <output_root>/<run>_seed<k>/  (weights, run.json, logs)
+results_dir: projects/mm_embed/results/raw       # one eval record per run (+ the zero-shot baseline)
+report_dir: projects/mm_embed/results            # mm_report.md, mm_runs.csv, mm_table.tex
+eval:
+  model: Qwen/Qwen3-VL-2B-Instruct
+  data: "hf:jxie/flickr8k:test"                  # 1000 images, 5000 captions
+  batch_size: 64
+zero_shot: true                                  # also evaluate the untrained model once ("zero-shot" row)
+base_run: base                                   # ΔRSUM in the table is relative to this run
+runs:
+  - {name: base,            config: configs/base.yaml}
+  # pooling
+  - {name: pool_mean,       config: configs/ablations/pool_mean.yaml}
+  # batch size (same 25.6k training pairs; larger batches via GradCache)
+  - {name: bs_32,           config: configs/ablations/bs_32.yaml}
+  - {name: bs_256,          config: configs/ablations/bs_256.yaml}
+  - {name: bs_1024,         config: configs/ablations/bs_1024.yaml}
+  # LoRA capacity and what gets adapted
+  - {name: lora_r8,         config: configs/ablations/lora_r8.yaml}
+  - {name: lora_r64,        config: configs/ablations/lora_r64.yaml}
+  - {name: vision_lora,     config: configs/ablations/vision_lora.yaml}
+  # warmup
+  - {name: warmup_0,        config: configs/ablations/warmup_0.yaml}
+  - {name: warmup_10,       config: configs/ablations/warmup_10.yaml}
+  # temperature
+  - {name: temp_0.01,       config: configs/ablations/temp_0.01.yaml}
+  - {name: temp_0.05,       config: configs/ablations/temp_0.05.yaml}
+  - {name: temp_learnable,  config: configs/ablations/temp_learnable.yaml}
+  # attention kernel (speed/memory only; skipped when flash-attn is not installed)
+  - {name: attn_flash,      config: configs/ablations/attn_flash.yaml, requires: flash_attn}

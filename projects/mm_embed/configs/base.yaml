@@ -1,0 +1,57 @@
+# Base config: Qwen3-VL-2B + LoRA, symmetric InfoNCE on Flickr8k (6k train images x 5 captions).
+# Every ablation is a small override file in ablations/ that inherits this one.
+# Budget: 400 steps x batch 64 = 25.6k image-caption pairs (~4.3 passes over the 6k train images).
+run:
+  name: base
+  output_dir: projects/mm_embed/outputs/runs/base
+  seed: 42
+  overwrite: true
+  report_to: tensorboard
+
+model:
+  path: Qwen/Qwen3-VL-2B-Instruct
+  dtype: bfloat16
+  attn_implementation: sdpa        # sdpa or flash_attention_2 (flash-attn is not installed on this box)
+  gradient_checkpointing: true     # the GPUs are shared (~20 GB free each), so keep activations small
+
+data:
+  train: {hf: jxie/flickr8k, split: train}
+  eval: {hf: jxie/flickr8k, split: validation}   # only the in-batch InfoNCE loss; recall is measured on test
+  max_eval_samples: 256
+
+lora:
+  enabled: true
+  impl: peft
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: all-linear       # resolved by the mm_embed stage from the freeze_* flags
+
+train:
+  stage: mm_embed
+  precision: bf16
+  max_steps: 400
+  per_device_batch_size: 64
+  grad_accum: 1
+  lr: 1.0e-4
+  weight_decay: 0.01
+  scheduler: cosine
+  warmup_ratio: 0.05
+  max_grad_norm: 1.0
+  logging_steps: 10
+  eval_steps: 100
+  save_steps: 100000               # no intermediate checkpoints; the final adapter is saved at the end
+  dataloader_num_workers: 4        # image preprocessing is CPU-bound
+
+mm_embed:
+  pooling: last                    # EOS token
+  temperature: 0.02
+  learnable_temperature: false
+  symmetric_loss: true
+  freeze_vision: true
+  freeze_merger: false
+  min_pixels: 65536
+  max_pixels: 262144               # <= 256 visual tokens per image
+  gradcache: false
+  chunk_size: 32
+  gather_across_devices: true

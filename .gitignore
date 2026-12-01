@@ -227,3 +227,6 @@ __marimo__/
 *.pt
 *.pth
 /results/
+
+# Experiment projects: generated outputs stay local
+projects/*/outputs/

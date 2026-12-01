@@ -1,0 +1,3 @@
+base: ../base.yaml
+# Learnable temperature, initialised at 0.02 (log-scale, clamped to [0.01, 1]).
+mm_embed: {learnable_temperature: true}
