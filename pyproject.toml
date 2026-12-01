@@ -16,6 +16,8 @@ ml = [
     "datasets==5.2.0",
     "safetensors",
     "tensorboard",
+    "torchvision",
+    "pillow",
 ]
 rl = ["trl==1.18.0"]
 dist = ["deepspeed==0.20.0"]
