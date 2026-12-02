@@ -12,11 +12,13 @@ from finetune.utils import write_jsonl
 def _load(args, **kwargs):
     from finetune.eval.generation import load_for_inference
 
+    from finetune.eval.vllm_inference import engine_options
+
     backend = getattr(args, "inference_backend", "transformers")
     model, tokenizer = load_for_inference(args.model, args.revision, args.adapter, args.dtype,
                                           backend=backend,
                                           tensor_parallel_size=getattr(args, "tensor_parallel_size", 1),
-                                          **kwargs)
+                                          vllm_options=engine_options(args), **kwargs)
     args.num_parameters = sum(p.numel() for p in model.parameters()) if backend == "transformers" else None
     return model, tokenizer
 
@@ -43,8 +45,8 @@ def _task(args) -> tuple[dict, list[dict], dict, str]:
 def run_eval(args) -> dict:
     """Run one evaluation; with --results also store a result record for `finetune report`."""
     backend = getattr(args, "inference_backend", "transformers")
-    if backend == "vllm" and args.task not in {"task", "reasoning"}:
-        raise ValueError("The vLLM inference backend is available only for eval task and eval reasoning")
+    if backend == "vllm" and args.task not in {"task", "reasoning", "benchmarks"}:
+        raise ValueError("The vLLM inference backend is available only for eval task, reasoning and benchmarks")
 
     rows, settings = None, {}
     dataset = args.dataset or (Path(args.data).parent.name if args.data else args.task)
@@ -115,6 +117,15 @@ def _standard_eval(args) -> dict:
                                  args.batch_size)
 
     if args.task == "benchmarks":
+        if backend == "vllm":
+            from finetune.eval.benchmarks import run_benchmarks_vllm
+            from finetune.eval.vllm_inference import engine_options, resolve_adapter
+
+            path, adapter = resolve_adapter(args.model, args.adapter)
+            return run_benchmarks_vllm(path, args.tasks.split(","), args.max_samples, revision=args.revision,
+                                       adapter=adapter, dtype=args.dtype,
+                                       tensor_parallel_size=args.tensor_parallel_size,
+                                       engine_options=engine_options(args))
         from finetune.eval.benchmarks import run_benchmarks
 
         model, tokenizer = _load(args, merge=True)

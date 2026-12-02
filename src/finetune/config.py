@@ -71,7 +71,7 @@ class LoraConfig:
 
 @dataclass
 class TrainConfig:
-    stage: str = "sft"                 # pretrain, sft, dpo, grpo, embed, mm_embed
+    stage: str = "sft"                 # pretrain, sft, dpo, grpo, grpo_vllm, embed, mm_embed
     backend: str = "trainer"           # "trainer" (transformers.Trainer) or "loop" (raw PyTorch)
     epochs: float = 1.0
     max_steps: int = -1
@@ -130,6 +130,17 @@ class GRPOConfig:
 
 
 @dataclass
+class VLLMConfig:
+    """Stage `grpo_vllm`: where the vLLM server that produces rollouts runs (see training/grpo_vllm.py)."""
+    url: str = "http://localhost:8000"
+    api_key: str | None = None
+    sync_dir: str | None = None        # LoRA adapters are written here for the server (default <output_dir>/vllm_sync)
+    timeout: float = 900.0             # seconds per request
+    concurrent_requests: int = 16      # prompts in flight per rank
+    wait_for_server: float = 300.0     # seconds to wait for the server's /health at startup
+
+
+@dataclass
 class EmbedConfig:
     pooling: str = "mean"              # mean, last, cls
     normalize: bool = True
@@ -173,6 +184,7 @@ class ExperimentConfig:
     train: TrainConfig = field(default_factory=TrainConfig)
     dpo: DPOConfig = field(default_factory=DPOConfig)
     grpo: GRPOConfig = field(default_factory=GRPOConfig)
+    vllm: VLLMConfig = field(default_factory=VLLMConfig)
     embed: EmbedConfig = field(default_factory=EmbedConfig)
     mm_embed: MMEmbedConfig = field(default_factory=MMEmbedConfig)
 

@@ -1,0 +1,5 @@
+# E4 (RL arm) with vLLM rollouts: the e4 GRPO run, sampling from a vLLM server (scripts/vllm_server.sh).
+base: e4_grpo_qwen2.5_0.5b_gsm8k.yaml
+run: {name: e4-grpo-vllm-gsm8k, output_dir: outputs/e4/grpo_vllm}
+train: {stage: grpo_vllm}
+vllm: {url: "http://localhost:8000", concurrent_requests: 16}

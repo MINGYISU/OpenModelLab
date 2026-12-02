@@ -1,0 +1,5 @@
+# GRPO with rollouts from a vLLM server. The smoke test points `vllm.url` at a fake server (tests/test_vllm_integration.py).
+base: grpo.yaml
+run: {name: smoke-grpo-vllm, output_dir: outputs/smoke/grpo_vllm}
+train: {stage: grpo_vllm}
+vllm: {wait_for_server: 5}

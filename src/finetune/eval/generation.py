@@ -24,23 +24,26 @@ def _adapter_base(path: str) -> str | None:
 
 def load_for_inference(path: str, revision: str | None = None, adapter: str | None = None,
                        dtype: str = "bfloat16", causal_lm: bool = True, merge: bool = False,
-                       backend: str = "transformers", tensor_parallel_size: int = 1):
+                       backend: str = "transformers", tensor_parallel_size: int = 1,
+                       vllm_options: dict | None = None):
     """Load a hub/local checkpoint through the vendored classes.
 
     `path` may be a PEFT adapter directory (its base model is read from adapter_config.json),
     or pass the base as `path` and the adapter as `adapter`. `merge=True` folds LoRA into W.
-    The vLLM backend supports standard checkpoints, not PEFT adapters or project variants.
+    The vLLM backend serves standard checkpoints and PEFT LoRA adapters (applied natively, never
+    merged; `merge` is ignored); project model variants are not supported. `vllm_options` carries
+    engine arguments such as gpu_memory_utilization and max_model_len.
     """
     if backend == "vllm":
         if not causal_lm:
             raise ValueError("The vLLM inference backend supports text generation only")
-        if adapter is not None or _adapter_base(path):
-            raise ValueError("The vLLM inference backend does not currently support PEFT adapters")
-        from finetune.eval.vllm_inference import load_model
+        from finetune.eval.vllm_inference import load_model, resolve_adapter
 
-        model = load_model(path, revision=revision, dtype=dtype,
-                           tensor_parallel_size=tensor_parallel_size)
-        tokenizer = load_tokenizer(ModelConfig(path=path, revision=revision), padding_side="left")
+        path, adapter = resolve_adapter(path, adapter)
+        model = load_model(path, revision=revision, dtype=dtype, tensor_parallel_size=tensor_parallel_size,
+                           adapter=adapter, **(vllm_options or {}))
+        tokenizer = load_tokenizer(ModelConfig(path=adapter or path, revision=None if adapter else revision),
+                                   padding_side="left")
         return model, tokenizer
     if backend != "transformers":
         raise ValueError(f"Unknown inference backend {backend!r}; choose 'transformers' or 'vllm'")

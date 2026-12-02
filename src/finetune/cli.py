@@ -5,6 +5,7 @@
   torchrun --nproc_per_node 4 -m finetune.cli train <config>
   finetune generate --model Qwen/Qwen2.5-0.5B-Instruct --prompt "..."
   finetune eval <task|ppl|reasoning|retrieval|benchmarks> ... [--results results/<study>]
+  finetune synth <sft|preference|mine> --model M --data prompts.jsonl --output out.jsonl   # data from sampled completions
   finetune score preds.jsonl --metrics exact_match,f1               # metrics as a standalone tool
   finetune report results/<study> --baseline <label> --percent      # tables: markdown, CSV, LaTeX
   finetune variants [<name> --model tiny:qwen2]                     # your architectures (src/finetune/variants/)
@@ -22,6 +23,7 @@ STAGES = {
     "sft": "finetune.training.causal_lm",
     "dpo": "finetune.training.dpo",
     "grpo": "finetune.training.grpo",
+    "grpo_vllm": "finetune.training.grpo_vllm",
     "embed": "finetune.training.embedding",
     "mm_embed": "finetune.training.mm_embedding",
 }
@@ -76,22 +78,33 @@ def _model_args(parser) -> None:
     parser.add_argument("--adapter", help="PEFT adapter directory to apply on top of --model")
     parser.add_argument("--dtype", default="bfloat16")
     parser.add_argument("--inference-backend", choices=("transformers", "vllm"), default="transformers",
-                        help="text generation backend (vLLM supports standard checkpoints only)")
+                        help="generation backend: vLLM serves standard checkpoints and PEFT LoRA adapters")
     parser.add_argument("--tensor-parallel-size", type=int, default=1,
                         help="number of GPUs for vLLM tensor parallelism")
+    parser.add_argument("--gpu-memory-utilization", type=float,
+                        help="vLLM: fraction of each GPU's memory the engine may use (default 0.9)")
+    parser.add_argument("--max-model-len", type=int, help="vLLM: maximum prompt + completion tokens")
 
 
 def cmd_generate(args) -> None:
     from finetune.eval.generation import generate, load_for_inference
+    from finetune.eval.vllm_inference import engine_options
 
     model, tokenizer = load_for_inference(args.model, args.revision, args.adapter, args.dtype,
                                           backend=args.inference_backend,
-                                          tensor_parallel_size=args.tensor_parallel_size)
+                                          tensor_parallel_size=args.tensor_parallel_size,
+                                          vllm_options=engine_options(args))
     outputs = generate(model, tokenizer, args.prompt, max_new_tokens=args.max_new_tokens,
                        temperature=args.temperature, chat=not args.raw,
                        template_kwargs=json.loads(args.template_kwargs), backend=args.inference_backend)
     for prompt, output in zip(args.prompt, outputs):
         print(json.dumps({"prompt": prompt, "output": output}, ensure_ascii=False))
+
+
+def cmd_synth(args) -> None:
+    from finetune.data.synth import run_synth
+
+    print(json.dumps(run_synth(args), indent=2))
 
 
 def cmd_eval(args) -> None:
@@ -211,6 +224,36 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--template-kwargs", default="{}", help='JSON, e.g. \'{"enable_thinking": false}\'')
     gen.set_defaults(func=cmd_generate)
 
+    syn = sub.add_parser("synth", help="sample completions and turn them into SFT / preference / hard-prompt data")
+    syn.add_argument("mode", choices=("sft", "preference", "mine"),
+                     help="sft: keep rewarded completions; preference: best vs worst per prompt (DPO); "
+                          "mine: keep prompts with an intermediate pass rate (RL)")
+    _model_args(syn)
+    syn.add_argument("--data", required=True, help="JSONL of RL records: prompt|question + answer, or target + nums")
+    syn.add_argument("--output", required=True, help="JSONL to write")
+    syn.add_argument("--samples-output", help="also write every completion with its reward (for re-selecting later)")
+    syn.add_argument("--max-samples", type=int, help="use only the first N prompts")
+    syn.add_argument("--num-samples", type=int, default=8, help="completions per prompt")
+    syn.add_argument("--temperature", type=float, default=0.8)
+    syn.add_argument("--top-p", type=float, default=0.95)
+    syn.add_argument("--max-new-tokens", type=int, default=1024)
+    syn.add_argument("--system", help="system prompt (default: the GRPO think/answer prompt; '' for none)")
+    syn.add_argument("--raw", action="store_true", help="do not apply the chat template")
+    syn.add_argument("--template-kwargs", default="{}")
+    syn.add_argument("--batch-size", type=int, default=8, help="transformers backend only")
+    syn.add_argument("--rewards", default="correctness", help="comma-separated reward names (training/rewards.py)")
+    syn.add_argument("--reward-weights", help="comma-separated weights, one per reward")
+    syn.add_argument("--min-reward", type=float, default=1.0, help="a completion 'passes' at this total reward")
+    syn.add_argument("--max-per-prompt", type=int, default=1, help="sft: completions kept per prompt")
+    syn.add_argument("--min-gap", type=float, default=1.0, help="preference: minimum chosen - rejected reward")
+    syn.add_argument("--min-pass-rate", type=float, default=0.05, help="mine: keep prompts with pass rate >= this")
+    syn.add_argument("--max-pass-rate", type=float, default=0.95, help="mine: ... and <= this")
+    syn.add_argument("--allow-unmarked-answers", action="store_true",
+                     help="sft/preference: also accept completions with no <answer> or \\boxed{} (the correctness "
+                          "reward then falls back to the last number, which truncated traces can match by accident)")
+    syn.add_argument("--seed", type=int, default=0)
+    syn.set_defaults(func=cmd_synth)
+
     ev = sub.add_parser("eval", help="evaluate a model")
     ev.add_argument("task", choices=["task", "ppl", "reasoning", "retrieval", "benchmarks", "mm_retrieval"],
                     help="task: generate on a dataset's eval split and score it with its metrics")
@@ -318,7 +361,7 @@ def _single_process_gpu(preserve_visible_gpus: bool = False) -> None:
 def main(argv=None) -> None:
     args = build_parser().parse_args(argv)
     _single_process_gpu(preserve_visible_gpus=(
-        getattr(args, "command", None) in {"generate", "eval"}
+        getattr(args, "command", None) in {"generate", "eval", "synth"}
         and getattr(args, "inference_backend", "transformers") == "vllm"
     ))
     args.func(args)

@@ -173,6 +173,8 @@ finetune eval ppl --model outputs/e6/replay0.05 --data heldout.jsonl
 finetune eval reasoning --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B --data gsm8k_test.jsonl \
     --samples 8 --temperature 0.6 --max-new-tokens 4096 --output samples.jsonl   # pass@k, think length, "wait" counts
 finetune eval task --inference-backend vllm --recipe alpaca --model Qwen/Qwen2.5-0.5B-Instruct
+finetune eval task --inference-backend vllm --recipe alpaca --model outputs/e1/lora-r8      # LoRA adapter served natively
+finetune eval benchmarks --inference-backend vllm --model outputs/e1/lora-r8 --tasks gsm8k  # lm-eval's vLLM model
 finetune eval reasoning --model Qwen/Qwen3-1.7B --data gsm8k_test.jsonl --template-kwargs '{"enable_thinking": false}'
 finetune eval retrieval --model outputs/embed/nq --data heldout_pairs.jsonl
 finetune eval benchmarks --model outputs/e1/full --tasks gsm8k,mmlu         # lm-eval with the vendored model
@@ -186,12 +188,47 @@ finetune analyze router     --base ... --tuned ... --data texts.jsonl           
 
 Use `--output result.json` for the full tables (per parameter or per expert).
 
-The optional `--inference-backend vllm` accelerates text generation and task/reasoning evaluation
-for standard checkpoints supported by vLLM. Transformers remains the default. The current vLLM
-extra is incompatible with the project's pinned `ml` extra, so use a separate environment as
-shown above. vLLM inference currently does not support PEFT adapters, project model variants, or
-tiny test models; training, perplexity, retrieval, and lm-eval benchmarks continue to use their
-existing implementations.
+### vLLM
+
+vLLM is optional and used for **generation** (it has no backward pass). Transformers remains the
+default. vLLM's pins conflict with the `ml` extra, so it lives in its own environment (see
+Install). What it covers:
+
+- **Inference, evaluation:** `--inference-backend vllm` for `generate`, `eval task`, `eval reasoning`
+  (pass@k) and `eval benchmarks` (lm-eval's built-in vLLM model; install `--extra vllm --extra eval`).
+  PEFT LoRA adapters are served natively, without merging: pass the adapter directory as `--model`
+  or `--adapter`. DoRA adapters, adapters that also train full modules, project model variants and
+  tiny test models are rejected with an explanation. Tune memory with `--gpu-memory-utilization` and
+  `--max-model-len`.
+- **Data generation:** `finetune synth` samples completions and scores them with the RL rewards.
+  `sft` keeps rewarded completions (rejection sampling / distillation; `--max-per-prompt`), `preference`
+  writes best-vs-worst pairs for DPO, and `mine` keeps prompts whose pass rate is neither ~0 nor ~1,
+  which are the only prompts GRPO learns from. Completions without an `<answer>`/`\boxed{}` are not
+  used as chosen/SFT targets (see `--allow-unmarked-answers`). `--samples-output` keeps every
+  completion and reward for re-selecting later.
+
+  `--data` is a local JSONL of RL records (`prompt` or `question`, plus `answer`; GSM8K's `#### 42`
+  answers work; or Countdown `target`/`nums`).
+
+  ```bash
+  finetune synth sft --inference-backend vllm --model Qwen/Qwen2.5-1.5B-Instruct --data prompts.jsonl \
+      --num-samples 8 --output data/gsm8k_rft.jsonl      # then: finetune train with data.train=data/gsm8k_rft.jsonl
+  finetune synth mine --inference-backend vllm --model outputs/e4/grpo --data prompts.jsonl \
+      --num-samples 16 --output data/gsm8k_hard.jsonl     # RL records with a pass_rate field
+  ```
+- **RL rollouts:** `train.stage: grpo_vllm` ([training/grpo_vllm.py](src/finetune/training/grpo_vllm.py)) is GRPO with
+  rollouts sampled by a vLLM *server*; the HF-only `grpo` stage is unchanged. After every update the
+  trainer writes the LoRA adapter and has the server load it, so samples stay on-policy; log-probs
+  for the loss are still computed by the trainer. Start the server in the vLLM environment on GPUs
+  the trainer does not use, then train:
+
+  ```bash
+  UV_PROJECT_ENVIRONMENT=.venv-vllm CUDA_VISIBLE_DEVICES=6,7 TP=2 MAX_LORA_RANK=32 \
+      scripts/vllm_server.sh Qwen/Qwen2.5-0.5B-Instruct
+  CUDA_VISIBLE_DEVICES=0,1,2,3 scripts/train.sh configs/experiments/e4_grpo_vllm_qwen2.5_0.5b_gsm8k.yaml
+  ```
+  Needs `lora.impl: peft` (no DoRA), `MAX_LORA_RANK >= lora.r`, and a server that can read
+  `vllm.sync_dir` (default `<output_dir>/vllm_sync`).
 
 ## Licensing
 

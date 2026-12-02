@@ -69,9 +69,11 @@ class VllmInferenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "needs temperature > 0"):
             vllm_generate(None, [[1]], 4, 0.0, 1.0, 2)
 
-    def test_vllm_rejects_adapters_before_loading(self):
-        with self.assertRaisesRegex(ValueError, "does not currently support PEFT adapters"):
-            load_for_inference("base-model", adapter="adapter-dir", backend="vllm")
+    def test_vllm_rejects_unusable_adapters_before_loading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "adapter_config.json").write_text(json.dumps({"r": 8, "use_dora": True}))
+            with self.assertRaisesRegex(ValueError, "DoRA"):
+                load_for_inference("base-model", adapter=tmp, backend="vllm")
         with self.assertRaisesRegex(ValueError, "supports text generation only"):
             load_for_inference("base-model", causal_lm=False, backend="vllm")
 
@@ -98,11 +100,13 @@ class VllmInferenceTest(unittest.TestCase):
             with patch.dict(sys.modules, {"vllm": fake_vllm}):
                 model = load_vllm_model(tmp, revision="rev", dtype="float16", tensor_parallel_size=2)
 
-        self.assertEqual(model.kwargs["revision"], "rev")
-        self.assertEqual(model.kwargs["tokenizer_revision"], "rev")
-        self.assertEqual(model.kwargs["dtype"], "float16")
-        self.assertEqual(model.kwargs["tensor_parallel_size"], 2)
-        self.assertFalse(model.kwargs["trust_remote_code"])
+        kwargs = model.llm.kwargs
+        self.assertEqual(kwargs["revision"], "rev")
+        self.assertEqual(kwargs["tokenizer_revision"], "rev")
+        self.assertEqual(kwargs["dtype"], "float16")
+        self.assertEqual(kwargs["tensor_parallel_size"], 2)
+        self.assertFalse(kwargs["trust_remote_code"])
+        self.assertIsNone(model.lora_request)
 
     def test_vllm_preserves_visible_gpus(self):
         with patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0,1"}, clear=True):
@@ -110,7 +114,7 @@ class VllmInferenceTest(unittest.TestCase):
             self.assertEqual(os.environ["CUDA_VISIBLE_DEVICES"], "0,1")
 
     def test_vllm_is_restricted_to_generation_evaluations(self):
-        with self.assertRaisesRegex(ValueError, "only for eval task and eval reasoning"):
+        with self.assertRaisesRegex(ValueError, "task, reasoning and benchmarks"):
             run_eval(types.SimpleNamespace(task="ppl", inference_backend="vllm"))
 
 
