@@ -8,6 +8,10 @@ measure **how each training stage changes a model's behavior**.
 The research roadmap and experiment matrix are in [docs/RESEARCH_PLAN.md](docs/RESEARCH_PLAN.md);
 learning notes live in [docs/notes/](docs/notes/).
 
+**Using the code from Python?** [docs/USING_THE_CODE.md](docs/USING_THE_CODE.md) shows how to call
+each module (LoRA, DPO, GRPO, embeddings, variants, eval) in a few lines;
+[docs/MODELS.md](docs/MODELS.md) lists the vendored models and how to call each one.
+
 **Doing architecture research?** Read [docs/RESEARCH_WORKFLOW.md](docs/RESEARCH_WORKFLOW.md): write
 your model as a named *variant* of a reference model (add/remove/replace components without
 touching the reference source), list references and variants × datasets × seeds in a *study*
