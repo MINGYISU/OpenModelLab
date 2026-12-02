@@ -24,6 +24,7 @@ and the registry disagree.
 | `qwen3_moe` | text LM, MoE | Qwen3-30B-A3B |
 | `mixtral` | text LM, MoE | `mistralai/Mixtral-8x7B-v0.1` |
 | `olmo3` | text LM | `allenai/Olmo-3-7B-Instruct` |
+| `olmoe` | text LM, MoE | `allenai/OLMoE-1B-7B-0924` |
 | `qwen3_next` | text LM, MoE, linear attention | `Qwen/Qwen3-Next-80B-A3B-Instruct` |
 | `qwen2_5_vl` | image/video + text -> text | `Qwen/Qwen2.5-VL-7B-Instruct` |
 | `qwen3_vl` | image/video + text -> text | `Qwen/Qwen3-VL-2B-Instruct` |
@@ -63,7 +64,7 @@ model = fam.causal_lm_class(tiny_config("qwen3", num_hidden_layers=4))   # overr
 ### Text LMs
 
 Same call for `qwen2`, `qwen3`, `llama`, `deepseek_v2`, `deepseek_v3`, `glm4`, `glm4_moe`, `gpt_oss`,
-`gemma3_text`, `qwen3_moe`, `mixtral`, `olmo3`, `qwen3_next`. Change only `path`.
+`gemma3_text`, `qwen3_moe`, `mixtral`, `olmo3`, `olmoe`, `qwen3_next`. Change only `path`.
 
 ```python
 import torch

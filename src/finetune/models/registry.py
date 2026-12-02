@@ -27,6 +27,7 @@ FAMILY_CLASSES = {
     "qwen3_moe": ("Qwen3MoeConfig", "Qwen3MoeModel", "Qwen3MoeForCausalLM"),
     "mixtral": ("MixtralConfig", "MixtralModel", "MixtralForCausalLM"),
     "olmo3": ("Olmo3Config", "Olmo3Model", "Olmo3ForCausalLM"),
+    "olmoe": ("OlmoeConfig", "OlmoeModel", "OlmoeForCausalLM"),
     "qwen3_next": ("Qwen3NextConfig", "Qwen3NextModel", "Qwen3NextForCausalLM"),
     # Multimodal: the third class is the generation head (image+text -> text, or image tokens for Janus).
     "qwen2_5_vl": ("Qwen2_5_VLConfig", "Qwen2_5_VLModel", "Qwen2_5_VLForConditionalGeneration"),
@@ -73,6 +74,7 @@ TINY_CONFIGS = {
     "qwen3_moe": dict(_COMMON_TINY, head_dim=16, moe_intermediate_size=32, num_experts=4, num_experts_per_tok=2),
     "mixtral": dict(_COMMON_TINY, num_local_experts=4, num_experts_per_tok=2),
     "olmo3": dict(_COMMON_TINY, sliding_window=8, layer_types=["sliding_attention", "full_attention"]),
+    "olmoe": dict(_COMMON_TINY, intermediate_size=32, num_experts=4, num_experts_per_tok=2),
     "qwen3_next": dict(
         _COMMON_TINY, head_dim=16, moe_intermediate_size=32, shared_expert_intermediate_size=32, num_experts=4,
         num_experts_per_tok=2, layer_types=["linear_attention", "full_attention"], linear_num_key_heads=2,

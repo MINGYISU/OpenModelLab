@@ -24,6 +24,7 @@ and saving), attention kernels, caching, masking utilities, generation and `Trai
 | `qwen3_moe` | `transformers/models/qwen3_moe/` | Qwen3-30B-A3B, Qwen3-235B-A22B (top-k MoE) |
 | `mixtral` | `transformers/models/mixtral/` | Mixtral 8x7B / 8x22B (sliding-window attention + sparse MoE) |
 | `olmo3` | `transformers/models/olmo3/` | OLMo 3 (fully open data and recipes; QK-norm, post-norm, sliding window) |
+| `olmoe` | `transformers/models/olmoe/` | OLMoE (allenai/OLMoE-1B-7B-0924; fully open MoE with QK-norm and top-k routing) |
 | `qwen3_next` | `transformers/models/qwen3_next/` | Qwen3-Next-80B-A3B (gated DeltaNet linear attention + full attention + MoE). Uses a slow torch fallback unless `flash-linear-attention` is installed |
 
 Only `configuration_*.py` and `modeling_*.py` are vendored. Multimodal processors
