@@ -1,6 +1,6 @@
 # Using the code
 
-How to call each module from Python. For the command line see the [README](../README.md); for the
+How to call each module from Python. For the command line see the [running guide](RUNNING.md); for the
 model list see [MODELS.md](MODELS.md).
 
 Snippets assume `import torch` and tiny random models (`tiny:qwen2`), so they run on CPU with no downloads.
