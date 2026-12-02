@@ -1,8 +1,8 @@
 # OpenModelLab
 
 OpenModelLab is a toolkit for studying open AI models. Train a model, change its
-architecture, and compare the results. The aim is to understand what changed
-and whether it helped.
+architecture, and compare the results. See how each change affects what the
+model learns and how it behaves.
 
 Model source code lives in the repo, so you can read and modify it. Training,
 evaluation, and reports share one workflow, built on PyTorch and Hugging Face.
