@@ -1,0 +1,8 @@
+# Learning smoke test: the real Qwen3-VL-2B on 54 generated ASCII-art images (9 shapes x 6 symbols),
+# 40 steps of batch 16. Unlike smoke.yaml every image is distinct, so the loss should fall well below
+# chance (ln 16 = 2.77). Train and eval use the same images, so this checks that learning works, not generalisation.
+base: base.yaml
+run: {name: smoke_ascii, output_dir: projects/mm_embed/outputs/smoke_ascii/run}
+data: {train: ascii, eval: ascii, max_eval_samples: 54}
+train: {max_steps: 40, per_device_batch_size: 16, eval_steps: 20, dataloader_num_workers: 0}
+mm_embed: {max_pixels: 65536}
