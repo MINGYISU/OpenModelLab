@@ -5,6 +5,7 @@ Sources (`data.train` / `data.eval`):
     (or a `captions` list, or a single `caption`/`text` column).
   * a JSONL path with {"image": "<path>", "captions": [...]} (or "caption"/"text").
   * "synthetic": tiny generated colour-square dataset for smoke tests (no downloads).
+  * "ascii": generated images of shapes drawn with `*`, `#`, `@`, ... characters, captioned by shape and symbol.
 
 The training dataset has **one row per image** and picks one of its captions at random on every
 access, so a batch can never contain the same image twice (duplicates would be false negatives).
@@ -43,6 +44,56 @@ def make_synthetic_records(n: int = 32, size: int = 64, seed: int = 0) -> list[d
     return records
 
 
+ASCII_CHARS = {"*": "asterisk", "#": "hash", "@": "at-sign", "+": "plus", "X": "letter X", "O": "letter O"}
+ASCII_SHAPES = {
+    "filled box": lambda r, c, n: True,
+    "hollow frame": lambda r, c, n: r in (0, n - 1) or c in (0, n - 1),
+    "diagonal line": lambda r, c, n: r == c,
+    "anti-diagonal line": lambda r, c, n: r + c == n - 1,
+    "cross": lambda r, c, n: r == n // 2 or c == n // 2,
+    "horizontal bar": lambda r, c, n: r == n // 2,
+    "vertical bar": lambda r, c, n: c == n // 2,
+    "checkerboard": lambda r, c, n: (r + c) % 2 == 0,
+    "triangle": lambda r, c, n: c <= r,
+}
+ASCII_TEMPLATES = ("a {shape} made of {char} characters", "{char} characters drawn as a {shape}",
+                   "ascii art of a {shape} using the {char} symbol", "a {shape} of {char}",
+                   "text picture: {shape} built from {char}")
+
+
+def render_ascii(shape: str, char: str, grid: int = 8, cell: int = 16):
+    """Draw `shape` on a grid x grid character grid (black glyphs on white) and return a PIL image."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    try:
+        font = ImageFont.load_default(size=cell)
+    except TypeError:  # old Pillow without a sized default font
+        font = ImageFont.load_default()
+    image = Image.new("RGB", (grid * cell, grid * cell), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    on = ASCII_SHAPES[shape]
+    for r in range(grid):
+        for c in range(grid):
+            if on(r, c, grid):
+                draw.text((c * cell + cell // 8, r * cell), char, fill=(0, 0, 0), font=font)
+    return image
+
+
+def make_ascii_records(n: int = 54, grid: int = 8, cell: int = 16) -> list[dict]:
+    """`n` pixel-art images of ASCII shapes (`*`, `#`, ...). Each (shape, char) pair is unique for the
+    first len(shapes)*len(chars) images; beyond that the grid grows by 2 so images stay distinct."""
+    combos = [(s, ch) for s in ASCII_SHAPES for ch in ASCII_CHARS]
+    records = []
+    for i in range(n):
+        shape, ch = combos[i % len(combos)]
+        g = grid + 2 * (i // len(combos))
+        records.append({
+            "image": render_ascii(shape, ch, g, cell),
+            "captions": [t.format(shape=shape, char=ASCII_CHARS[ch]) for t in ASCII_TEMPLATES],
+            "id": f"ascii-{i}"})
+    return records
+
+
 def _captions(row: dict) -> list[str]:
     numbered = sorted((k for k in row if k.startswith("caption_") and row[k]), key=lambda k: int(k.split("_")[1]))
     if numbered:
@@ -58,6 +109,8 @@ def load_image_text_source(spec, split: str | None = None):
     """Return an indexable sequence of rows with an `image` entry (PIL image or file path)."""
     if spec == "synthetic":
         return make_synthetic_records()
+    if spec == "ascii":
+        return make_ascii_records()
     if isinstance(spec, dict) and "hf" in spec:
         from datasets import load_dataset
 

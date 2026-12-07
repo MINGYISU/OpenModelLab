@@ -7,7 +7,8 @@ import numpy as np
 import torch
 from PIL import Image
 
-from finetune.data.image_text import ImageTextCollator, ImageTextDataset, make_synthetic_records
+from finetune.data.image_text import (ImageTextCollator, ImageTextDataset, load_image_text_source, make_ascii_records,
+                                        make_synthetic_records)
 
 MODEL = "Qwen/Qwen3-VL-2B-Instruct"
 
@@ -60,6 +61,22 @@ class ImageTextDataTest(unittest.TestCase):
         self.assertEqual(_captions({"text": "a"}), ["a"])
         with self.assertRaises(ValueError):
             _captions({"image": 1})
+
+
+class AsciiRecordsTest(unittest.TestCase):
+    def test_images_are_distinct_and_captioned(self):
+        records = make_ascii_records(60)
+        self.assertEqual(len(records), 60)
+        keys = {r["image"].tobytes() + bytes(r["image"].size) for r in records}
+        self.assertEqual(len(keys), 60)
+        self.assertTrue(all(len(r["captions"]) == 5 for r in records))
+        self.assertTrue(any(np.array(r["image"]).min() == 0 for r in records))  # glyph pixels were drawn
+
+    def test_loader_and_dataset(self):
+        rows = load_image_text_source("ascii")
+        item = ImageTextDataset(rows, train=True)[0]
+        self.assertIn("image", item)
+        self.assertIsInstance(item["text"], str)
 
 
 class ImageTextCollatorTest(unittest.TestCase):
